@@ -4,25 +4,15 @@ import java.net.Socket;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Класс Server, инкапсулирующий логику работы сервера.
- */
 public class Server {
     private final Map<String, Map<String, Handler>> handlers = new HashMap<>();
     private ServerSocket serverSocket;
     private volatile boolean running = false;
 
-    // Можно оставить конструктор по умолчанию или с параметрами
     public Server() {
-        // можно инициализировать, если нужно
+
     }
 
-    /**
-     * Метод для добавления обработчика.
-     * @param method HTTP-метод, например "GET"
-     * @param path путь, например "/messages"
-     * @param handler обработчик
-     */
     public void addHandler(String method, String path, Handler handler) {
         // Обеспечиваем потокобезопасность
         handlers.computeIfAbsent(method.toUpperCase(), k -> new ConcurrentHashMap<>())
@@ -30,9 +20,7 @@ public class Server {
     }
 
     /**
-     * Запуск сервера.
-     * @param port порт
-     * @throws IOException
+     * Запуск сервера old- версия
      */
     public void listen(int port) throws IOException {
         serverSocket = new ServerSocket(port);
@@ -45,20 +33,26 @@ public class Server {
         }
     }
 
-/**
- * Остановка сервера.
- * @throws IOException
- */
-public void stop() throws IOException {
-    running = false;
-    if (serverSocket != null && !serverSocket.isClosed()) {
-        serverSocket.close();
+    // Остановка сервера.
+    public void stop() throws IOException {
+        running = false;
+        if (serverSocket != null && !serverSocket.isClosed()) {
+            serverSocket.close();
+        }
     }
-}
+
+    public void start(int port) throws IOException {
+        try (ServerSocket serverSocket = new ServerSocket(port)) {
+            System.out.println("Server started on port " + port);
+            while (true) {
+                Socket socket = serverSocket.accept();
+                handleClient(socket);
+            }
+        }
+    }
 
     /**
      * Обработка клиента.
-     * @param socket сокет клиента
      */
     private void handleClient(Socket socket) {
         try (socket;
@@ -68,14 +62,14 @@ public void stop() throws IOException {
             // Парсим запрос
             Request request = parseRequest(inputStream);
 
-            // Находим хендлер по методу и пути
+            // хендлер по методу и пути
             Handler handler = getHandler(request.getMethod(), request.getPath());
 
             if (handler != null) {
                 handler.handle(request, outputStream);
             } else {
                 // Обработка 404
-                String response = "HTTP/1.1 404 Not Found\r\n\r\n";
+                String response = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
                 outputStream.write(response.getBytes());
             }
             outputStream.flush();
@@ -127,7 +121,8 @@ public void stop() throws IOException {
         if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)) {
             String contentLengthStr = headers.get("Content-Length");
             if (contentLengthStr != null) {
-                int contentLength = Integer.parseInt(contentLengthStr);byte[] bodyBytes = new byte[contentLength];
+                int contentLength = Integer.parseInt(contentLengthStr);
+                byte[] bodyBytes = new byte[contentLength];
                 int totalRead = 0;
                 while (totalRead < contentLength) {
                     int read = inputStream.read(bodyBytes, totalRead, contentLength - totalRead);
@@ -138,6 +133,16 @@ public void stop() throws IOException {
             }
         }
 
-        return new Request(method, path, headers, body != null ? new ByteArrayInputStream(body.getBytes()) : InputStream.nullInputStream());
+        return new Request(
+                method,
+                path,
+                headers,
+                body != null ? new ByteArrayInputStream(body.getBytes()) : InputStream.nullInputStream()
+        );
+    }
+
+    // Метод регистрации обработчиков
+    public void registerHandler(String method, String path, Handler handler) {
+        handlers.computeIfAbsent(method.toUpperCase(), k -> new HashMap<>()).put(path, handler);
     }
 }
