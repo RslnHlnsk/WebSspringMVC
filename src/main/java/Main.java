@@ -25,6 +25,29 @@ public class Main {
             responseStream.write(response.getBytes());
         });
 
-        server.listen(9999);
+        //server.listen(9999);
+
+        // Регистрация GET обработчика по пути "/hello"
+        server.registerHandler("GET", "/hello", (request, responseStream) -> {
+            String body = "Hello, World!";
+            String responseHeaders = "HTTP/1.1 200 OK\r\n" +
+                    "Content-Length: " + body.length() + "\r\n" +
+                    "Content-Type: text/plain\r\n\r\n";
+            responseStream.write(responseHeaders.getBytes());
+            responseStream.write(body.getBytes());
+        });
+
+        // Регистрация POST обработчика по пути "/echo"
+        server.registerHandler("POST", "/echo", (request, responseStream) -> {
+            String bodyContent = new String(request.getBody().readAllBytes());
+            String responseHeaders = "HTTP/1.1 200 OK\r\n" +
+                    "Content-Length: " + bodyContent.length() + "\r\n" +
+                    "Content-Type: text/plain\r\n\r\n";
+            responseStream.write(responseHeaders.getBytes());
+            responseStream.write(bodyContent.getBytes());
+        });
+
+        // Запуск сервера
+        server.start(9999);
     }
 }
